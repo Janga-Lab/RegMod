@@ -10,6 +10,8 @@ process F5C_EVENTALIGN {
         'https://depot.galaxyproject.org/singularity/f5c:1.5--hee927d3_2' :
         'quay.io/biocontainers/f5c:1.5--hee927d3_2' }"
 
+	containerOptions "${ workflow.containerEngine in ['singularity', 'apptainer'] ? '--bind' : '--volume' } ${projectDir}/assets/vbz_plugin:/vbz_plugin --env HDF5_PLUGIN_PATH=/vbz_plugin"
+
 	input:
 	tuple val(meta), path(guppy), path(fasta), path(fasta_index), path(sorted_bam), path(bai), path(reference_genome)
 
