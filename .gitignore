@@ -1,11 +1,8 @@
-.nextflow*
-work/
 data/
+demo/
 results/
+work/
 .DS_Store
-testing/
-testing*
 *.pyc
-null/
+.nextflow*
 *.sh
-*.out
