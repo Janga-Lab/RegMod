@@ -56,7 +56,7 @@ RegMod starts from raw FAST5 files and produces annotated tables of poly(A) tail
 ## Installation
 
 ```bash
-git clone https://github.com/ssomalra/RegMod.git
+git clone https://github.com/Janga-Lab/RegMod.git
 cd RegMod
 ```
 
@@ -144,7 +144,7 @@ A small HEK293T dataset (12,000 reads) is available on [Zenodo](https://doi.org/
 
 ```bash
 # Get the pipeline
-git clone https://github.com/ssomalra/RegMod.git
+git clone https://github.com/Janga-Lab/RegMod.git
 cd RegMod
 
 # Download the demo data and unpack it inside the RegMod folder
