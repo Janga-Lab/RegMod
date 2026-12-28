@@ -20,7 +20,7 @@
   - [1. Prepare a samplesheet](#1-prepare-a-samplesheet)
   - [2. Run the pipeline](#2-run-the-pipeline)
   - [3. Compare conditions with xPore (optional)](#3-compare-conditions-with-xpore-optional)
-  - [Parameters](#parameters)
+  - [4. Parameters](#parameters)
 - [Run the demo](#run-the-demo)
 - [Output](#output)
   - [Output folders](#output-folders)
@@ -256,9 +256,7 @@ Both tables can be loaded into R, Python or a spreadsheet for plotting, correlat
 
 RegMod was originally written by Sahiti Somalraju.
 
-We thank the following people for their extensive assistance in the development of this pipeline:
-
-- David Schaeper
+We thank David Schaeper () for their assistance in the development of this pipeline.
 
 ## Support
 
