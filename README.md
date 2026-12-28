@@ -1,154 +1,274 @@
-# nf-core/regmod
 
-[![GitHub Actions CI Status](https://github.com/nf-core/regmod/actions/workflows/ci.yml/badge.svg)](https://github.com/nf-core/regmod/actions/workflows/ci.yml)
-[![GitHub Actions Linting Status](https://github.com/nf-core/regmod/actions/workflows/linting.yml/badge.svg)](https://github.com/nf-core/pregmod/actions/workflows/linting.yml)[![Cite with Zenodo](http://img.shields.io/badge/DOI-10.5281/zenodo.XXXXXXX-1073c8?labelColor=000000)](https://doi.org/10.5281/zenodo.XXXXXXX)
-[![nf-test](https://img.shields.io/badge/unit_tests-nf--test-337ab7.svg)](https://www.nf-test.com)
+# RegMod
 
-[![Nextflow](https://img.shields.io/badge/nextflow%20DSL2-%E2%89%A524.04.2-23aa62.svg)](https://www.nextflow.io/)
-[![run with conda](http://img.shields.io/badge/run%20with-conda-3EB049?labelColor=000000&logo=anaconda)](https://docs.conda.io/en/latest/)
-[![run with docker](https://img.shields.io/badge/run%20with-docker-0db7ed?labelColor=000000&logo=docker)](https://www.docker.com/)
-[![run with singularity](https://img.shields.io/badge/run%20with-singularity-1d355c.svg?labelColor=000000)](https://sylabs.io/docs/)
-[![Launch on Seqera Platform](https://img.shields.io/badge/Launch%20%F0%9F%9A%80-Seqera%20Platform-%234256e7)](https://cloud.seqera.io/launch?pipeline=https://github.com/nf-core/regmod)
+[![Nextflow](<https://img.shields.io/badge/nextflow%20DSL2-%E2%89%A524.04.2-23aa62.svg>)](https://www.nextflow.io/)
+[![run with conda](<http://img.shields.io/badge/run%20with-conda-3EB049?labelColor=000000&logo=anaconda>)](https://docs.conda.io/en/latest/)
+[![run with docker](<https://img.shields.io/badge/run%20with-docker-0db7ed?labelColor=000000&logo=docker>)](https://www.docker.com/)
+[![run with singularity](<https://img.shields.io/badge/run%20with-singularity-1d355c.svg?labelColor=000000>)](https://sylabs.io/docs/)
+[![Demo data](<https://img.shields.io/badge/demo%20data-10.5281%2Fzenodo.25691615-1073c8?labelColor=000000>)](https://doi.org/10.5281/zenodo.25691615)
 
-## Introduction
+**RegMod** is a Nextflow pipeline that predicts poly(A) tail lengths and m6A modifications together from Oxford Nanopore direct RNA sequencing data.
 
-**nf-core/regmod** is a bioinformatics pipeline that enables joint prediction of poly(A) tail lengths and m6A modifications from ONT direct RNA sequencing data.
-<img width="4289" height="1217" alt="RegMod_UpdatedPipeline" src="https://github.com/user-attachments/assets/5614b111-75d7-433a-816b-24405e4cad63" />
+<img width="4289" height="1217" alt="RegMod pipeline overview" src="https://github.com/user-attachments/assets/5614b111-75d7-433a-816b-24405e4cad63" />
 
-This pipeline was implemented in Nextflow (v25.10.0), a domain-specific workflow management system optimized for scalable and reproducible bioinformatics workflows. It uses Docker/Singularity containers making installation trivial and results highly reproducible.
+## Table of contents
 
-## Pipeline Summary
-RegMod automates the simultaneous prediction and annotation of poly(A) tail lengths and m6A RNA modifications from Oxford Nanopore direct RNA sequencing data. An optional differential m6A analysis path using xPore is also available for experiments comparing conditions.
+- [Overview](#overview)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Run RegMod on your data](#run-regmod-on-your-data)
+  - [1. Prepare a samplesheet](#1-prepare-a-samplesheet)
+  - [2. Run the pipeline](#2-run-the-pipeline)
+  - [3. Compare conditions with xPore (optional)](#3-compare-conditions-with-xpore-optional)
+  - [Parameters](#parameters)
+- [Run the demo](#run-the-demo)
+- [Output](#output)
+  - [Output folders](#output-folders)
+  - [m6A annotation table](#m6a-annotation-table)
+  - [poly(A) annotation table](#polya-annotation-table)
+  - [Filter m6A sites by feature](#filter-m6a-sites-by-feature)
+  - [Downstream use](#downstream-use)
+- [Credits](#credits)
+- [Support](#support)
+- [Citations](#citations)
 
-### Workflow steps:
-**1. Basecalling**
-   - Performed using Guppy to convert raw FAST5 signal data into FASTQ
-   
-**2. Index FASTA**
-   - FASTQ files are merged into a single file and then converted to FASTA format
-   - f5c index is used to index FASTA inputs for downstream signal-level analyses
-     
-**3. Alignment**
-   - Reads are aligned to the user-provided reference genome using minimap2
+## Overview
 
-**4. Binary Index SAM**
-   - SAM alignments are converted to BAM format, sorted, and indexed using SAMTools
-   - An alignment summary is also generated
+RegMod starts from raw FAST5 files and produces annotated tables of poly(A) tail lengths and m6A sites. It can also compare RNA modification levels between conditions using xPore.
 
-**5. Downstream Analysis:**
-  
-  Following alignment and indexing, RegMod performs poly(A) tail length and m6A analyses through parallel paths:
-   - m6A Path
-       - f5c eventalign aligns raw signals to the reference sequence
-       - m6Anet predicts m6A modifications at single-nucleotide resolution
-       - An annotation script associates predicted m6A sites with transcript and gene features.
-       - Optional xPore differential RNA modification analysis
-         - xPore dataprep processes the f5c eventalign output for each sample
-         - xPore differential analysis identifies sites with differential RNA modification levels between user-defined experimental conditions
-   - PolyA Path
-       - Nanopolish polyA is used to estimate poly(A) tail lengths from signal-level data
-       - An annotation script associates poly(A) tail length estimates with transcript and gene features.
-     
-## Usage
+1. **Basecalling:** Guppy converts raw FAST5 signal into FASTQ.
+2. **Indexing:** FASTQ files are merged and converted to FASTA, then indexed with f5c.
+3. **Alignment:** minimap2 aligns the reads to your reference transcriptome.
+4. **Sorting:** SAMtools converts the alignments to sorted, indexed BAM files and writes an alignment summary.
+5. **Downstream analysis,** in parallel paths:
+   - **m6A:** f5c eventalign aligns the raw signal to the reference, m6Anet predicts m6A sites at single-nucleotide resolution, and a script annotates them with transcript and gene features.
+   - **poly(A):** Nanopolish estimates the tail length of each read, and a script annotates the estimates with transcript and gene information.
+   - **Differential modification (optional):** xPore identifies sites whose modification levels differ between conditions.
 
-> [!NOTE]
-> If you are new to Nextflow and nf-core, please refer to [this page](https://nf-co.re/docs/usage/installation) on how to set-up Nextflow. Make sure to [test your setup](https://nf-co.re/docs/usage/introduction#how-to-run-a-pipeline) with `-profile test` before running the workflow on actual data.
+## Requirements
 
-### 1. Prepare a samplesheet with your input data
+- Linux with an NVIDIA GPU
+- [Nextflow](https://www.nextflow.io/docs/latest/install.html) 24.04.2 or later (developed with 25.10.0)
+- [Singularity](https://sylabs.io/docs/) or [Apptainer](https://apptainer.org/), which provides the other tools as containers
+- Guppy 6.3.2 or earlier, installed separately. RegMod needs the `--fast5_out` option, which is deprecated and due to be removed from newer versions.
+- 32 GB of memory
 
-`samplesheet.csv`:
-
-```csv
-sample,fast5_dir,flowcell_id,sequencing_kit,reference,gtf
-CELL_LINE_1,/path/to/fast5/directory/fast5_files/,FLO-MIN106,SQK-RNA002,/path/to/reference/genome/Homo_sapiens.GRCh38.dna.primary_assembly.fa,/path/to/gtf/file/Homo_sapiens.GRCh38.113.gtf
-CELL_LINE_2,/path/to/fast5/directory/fast5_files/,FLO-MIN106,SQK-RNA002,/path/to/reference/genome/Homo_sapiens.GRCh38.dna.primary_assembly.fa,/path/to/gtf/file/Homo_sapiens.GRCh38.113.gtf
-```
-Each row represents a study, containing a directory of fast5 files, flowcell ID, and sequencing kit for basecalling, as well as a reference transcriptome and gene annotation file.
-
-> [!NOTE]
-> A Guppy version *below 6.3.2* must be pre-installed for basecalling, as these versions support generating basecalled FAST5 using the `--fast5_out` option. Be sure to update the path to your Guppy installation in `nextflow.config`.
-
-### 2. Run the Pipeline
+## Installation
 
 ```bash
-nextflow run nf-core/regmod \
-   -profile <docker/singularity/.../institute> \
+git clone https://github.com/ssomalra/RegMod.git
+cd RegMod
+```
+
+Then open `nextflow.config` and:
+
+- Set `guppy_package` to the folder where Guppy is installed, or pass `--guppy_package` each time you run the pipeline.
+- Check that the execution settings suit your computing environment.
+
+To check your setup before using your own data, [run the demo](#run-the-demo).
+
+## Run RegMod on your data
+
+### 1. Prepare a samplesheet
+
+Create a CSV file, such as `samplesheet.csv`, with one row per sample:
+
+```csv
+sample,condition,replicate,fast5_dir,flowcell_id,sequencing_kit,reference,gtf
+CELL_LINE_1,control,1,/path/to/fast5_files/,FLO-MIN106,SQK-RNA002,/path/to/transcriptome.fa,/path/to/annotation.gtf
+CELL_LINE_2,treated,1,/path/to/fast5_files/,FLO-MIN106,SQK-RNA002,/path/to/transcriptome.fa,/path/to/annotation.gtf
+```
+
+All columns are required, and values cannot contain spaces.
+
+| Column             | Description                                                                         |
+| :----------------- | :---------------------------------------------------------------------------------- |
+| `sample`         | Unique sample name, used to name the output files                                   |
+| `condition`      | Experimental condition, such as `control` or `treated`                          |
+| `replicate`      | Replicate number, starting at 1                                                     |
+| `fast5_dir`      | Folder containing the sample's FAST5 files                                          |
+| `flowcell_id`    | Flow cell used for sequencing, such as `FLO-MIN106`                               |
+| `sequencing_kit` | Sequencing kit, such as `SQK-RNA002`                                              |
+| `reference`      | Reference **transcriptome** in FASTA format (`.fa`, `.fna` or `.fasta`) |
+| `gtf`            | Gene annotation in GTF format, matching the reference transcriptome                 |
+
+### 2. Run the pipeline
+
+From the `RegMod` folder:
+
+```bash
+nextflow run . \
+   -profile singularity \
    --input samplesheet.csv \
    --outdir <OUTDIR>
 ```
 
-> [!WARNING]
-> Please provide pipeline parameters via the CLI or Nextflow `-params-file` option. Custom config files including those provided by the `-c` Nextflow option can be used to provide any configuration _**except for parameters**_; see [docs](https://nf-co.re/docs/usage/getting_started/configuration#custom-configuration-files).
+If a run stops partway, add `-resume` to the same command to continue from the last completed step.
 
-## Outputs Files
-**m6A annotation BED file:** Contains m6A modification site locations and corresponding annotations
-| Column Names   | Description                                                                                                |
-|:---------------|:-----------------------------------------------------------------------------------------------------------|
-| chr            | Chromosome containing the m6A site                                                                         |
-| mod_start      | Start coordinate of the predicted m6A site                                                                 |
-| mod_end        | End coordinate of the predicted m6A site                                                                   |
-| strand         | Strand of the feature (+ or -)                                                                             |
-| feature        | Annotated feature type (e.g., gene, transcript, exon)                                                      |
-| transcript_pos | Transcript start coordinate of the predicted m6A site                                                      |
-| feature_start  | Start coordinate of the annotated feature                                                                  |
-| feature_end    | End coordinate of the annotated feature                                                                    |
-| fields 9-12    | m6Anet feaures (e.g., n_reads, probability_modified, kmer, mod_ratio)                                      |
-| fields 13+     | Additional feature metadata: gene_id, transcript_id, then every other attribute present in the supplied GTF |
+> [!WARNING]
+> Provide pipeline parameters on the command line or with Nextflow's `-params-file` option. Custom config files, including those given with `-c`, can set any configuration _**except for parameters**_; see the [nf-core documentation](https://nf-co.re/docs/usage/getting_started/configuration#custom-configuration-files).
+
+### 3. Compare conditions with xPore (optional)
+
+To find sites with different modification levels between conditions, include at least two conditions in the samplesheet and turn on xPore:
+
+```bash
+nextflow run . \
+   -profile singularity \
+   --input samplesheet.csv \
+   --outdir <OUTDIR> \
+   --run_xpore true \
+   --xpore_model /path/to/kmer_model.csv
+```
+
+`--xpore_model` is the k-mer signal model that xPore uses as its prior. It must match your sequencing kit.
+
+### Parameters
+
+| Parameter               | Default                    | Description                                                      |
+| :---------------------- | :------------------------- | :--------------------------------------------------------------- |
+| `--input`             | `./samplesheet.csv`      | Path to the samplesheet                                          |
+| `--outdir`            | none, required             | Folder for the results                                           |
+| `--guppy_package`     | set in `nextflow.config` | Folder where Guppy is installed                                  |
+| `--merged_output`     | `merged_reads`           | Name used for the merged read and alignment files                |
+| `--nanopolish_chunks` | `5`                      | Number of parts each sample is split into for poly(A) estimation |
+| `--n_processes`       | `4`                      | Number of processes for m6Anet data preparation                  |
+| `--num_iterations`    | `1000`                   | Number of m6Anet inference iterations                            |
+| `--run_xpore`         | `false`                  | Run the xPore comparison                                         |
+| `--xpore_model`       | none                       | k-mer model for xPore, needed with `--run_xpore true`          |
+| `--xpore_processes`   | `5`                      | Number of processes for xPore                                    |
+
+## Run the demo
+
+A small HEK293T dataset (12,000 reads) is available on [Zenodo](https://doi.org/10.5281/zenodo.25691615) to test your setup.
+
+```bash
+# Get the pipeline
+git clone https://github.com/ssomalra/RegMod.git
+cd RegMod
+
+# Download the demo data and unpack it inside the RegMod folder
+wget -O regmod_demo.tar.gz "https://zenodo.org/records/25691615/files/regmod_demo.tar.gz?download=1"
+tar -xzf regmod_demo.tar.gz
+
+# Run the demo
+nextflow run . \
+   -profile test,singularity \
+   --guppy_package /path/to/ont-guppy \
+   --outdir demo_results
+```
+
+Before running, check that the execution settings in `nextflow.config` suit your computing environment.
+
+The main results are written to `demo_results/annotate/`.
+
+## Output
+
+The main results are two tab-separated tables per sample, in the `annotate/` folder:
+
+- `<sample>_m6A_annotated.tsv`
+- `<sample>_polyA_annotated.tsv`
+
+### Output folders
+
+| Folder             | Contents                                                        |
+| :----------------- | :-------------------------------------------------------------- |
+| `annotate/`      | **Annotated m6A and poly(A) tables**                      |
+| `guppy/`         | Basecalled reads and sequencing summary                         |
+| `f5c/`           | Merged reads, index files and eventalign output                 |
+| `minimap2/`      | Alignments in SAM format                                        |
+| `samtools/`      | Sorted and indexed BAM files, and alignment summaries           |
+| `m6anet/`        | m6Anet predictions before annotation                            |
+| `split/`         | Reads split into parts for poly(A) estimation                   |
+| `nanopolish/`    | poly(A) estimates for each part                                 |
+| `combine/`       | poly(A) estimates for the whole sample, before annotation       |
+| `xpore/`         | xPore results, only with `--run_xpore true`                   |
+| `pipeline_info/` | Nextflow run reports, software versions and the parameters used |
+
+### m6A annotation table
+
+Each m6A site has several rows, one for each annotated feature it overlaps.
+
+| Column             | Description                                                                              |
+| :----------------- | :--------------------------------------------------------------------------------------- |
+| `chr`            | Chromosome containing the m6A site                                                       |
+| `mod_start`      | Start coordinate of the predicted m6A site                                               |
+| `mod_end`        | End coordinate of the predicted m6A site                                                 |
+| `strand`         | Strand of the feature (+ or -)                                                           |
+| `feature`        | Annotated feature type, such as gene, transcript or exon                                 |
+| `transcript_pos` | Position of the predicted m6A site within the transcript                                 |
+| `feature_start`  | Start coordinate of the annotated feature                                                |
+| `feature_end`    | End coordinate of the annotated feature                                                  |
+| Columns 9-12       | m6Anet results: `n_reads`, `probability_modified`, `kmer` and `mod_ratio`        |
+| Columns 13+        | Feature metadata: `gene_id`, `transcript_id`, then every other attribute in your GTF |
+
+### poly(A) annotation table
+
+Each row is one read.
+
+| Column           | Description                                                                                                                          |
+| :--------------- | :----------------------------------------------------------------------------------------------------------------------------------- |
+| `chr`          | Chromosome of the transcript the read aligned to                                                                                     |
+| `start`        | Start coordinate of that transcript                                                                                                  |
+| `end`          | End coordinate of that transcript                                                                                                    |
+| `readname`     | Nanopore read identifier                                                                                                             |
+| `polya_length` | Estimated poly(A) tail length from Nanopolish                                                                                        |
+| `strand`       | Strand of the transcript (+ or -)                                                                                                    |
+| Columns 7-12     | Other Nanopolish results: `position`, `leader_start`, `adapter_start`, `polya_start`, `transcript_start` and `read_rate` |
+| Columns 13+      | Transcript metadata: `gene_id`, `transcript_id`, then every other transcript-level attribute in your GTF                         |
 
 > [!NOTE]
-> The metadata columns are taken directly from the attributes of the GTF file provided to the pipeline, so their names and number depend on the annotation source (e.g., one GTF may provide `gene_biotype` where another provides `gene_type`). Only `gene_id` and `transcript_id` are required in the GTF.
+> In both tables, the metadata columns come directly from your GTF file, so their names and number depend on the annotation source. For example, one GTF may provide `gene_biotype` where another provides `gene_type`. Only `gene_id` and `transcript_id` are required in the GTF.
 
-**poly(A) annotation BED file:** Contains polyadenylated reads, predicted tail lengths, and corresponding annotations
-| Column Names   | Description                                                                                                |
-|:---------------|:-----------------------------------------------------------------------------------------------------------|
-| chr            | Chromosome of polyadenylated read                                                                          |
-| start          | Start coordinate of the polyadenylated read                                                                |
-| end            | End coordinate of the polyadenylated read                                                                  |
-| readname       | Nanopore read identifier                                                                                   |
-| polya_length   | Estimated poly(A) tail length from nanopolish polya                                                        |
-| strand         | Strand of the read (+ or -)                                                                                |
-| fields 7-12    | Additional nanopolish output columns (e.g., leader_start, polya_start, read_rate)                          |
-| fields 13+     | Additional feature metadata: gene_id, transcript_id, then every other transcript-level attribute present in the supplied GTF |
- 
-### Filtering Annotation Files by Feature
-The m6A annotated BED files can be filtered using `awk` to extract only features of interest (e.g., gene, transcript, 3' UTR)
+### Filter m6A sites by feature
 
-#### General format
-```
-awk '$4 ~ /{feature_name}/' {m6A/polyA}_annotations.bed > {feature_name}_{m6A/polyA}_annotations.bed
+Use `awk` to keep only the feature you want from the m6A table. The feature type is in column 5, and `NR==1` keeps the header:
+
+```bash
+awk -F'\t' 'NR==1 || $5=="<FEATURE>"' <sample>_m6A_annotated.tsv > <sample>_m6A_<FEATURE>.tsv
 ```
 
-#### Examples:
-**Gene-level m6A sites:** This produces an annotation file containing only m6A sites overlapping gene-level features, with the gene-level attributes provided by the GTF (e.g., gene_id)
+**Gene-level sites:** one row per site, with gene attributes such as `gene_id`.
+
+```bash
+awk -F'\t' 'NR==1 || $5=="gene"' HEK293_rep1_m6A_annotated.tsv > HEK293_rep1_m6A_gene.tsv
 ```
-awk '$4 ~ /gene/' m6A_annotations.bed > gene_m6A_annotations.bed
+
+**Transcript-level sites:** includes both transcript and gene attributes, because each transcript belongs to a gene.
+
+```bash
+awk -F'\t' 'NR==1 || $5=="transcript"' HEK293_rep1_m6A_annotated.tsv > HEK293_rep1_m6A_transcript.tsv
 ```
-**Transcript-level m6A sites:** This generates a file containing m6A sites annotated at the transcript level. Because transcripts are nested within genes, this file may include both transcript-level and gene-level metadata (e.g., gene_id, transcript_id, and any other attributes provided by the GTF)
+
+Feature names depend on your GTF. To list the ones in your table:
+
+```bash
+tail -n +2 HEK293_rep1_m6A_annotated.tsv | cut -f5 | sort | uniq -c
 ```
-awk '$4 ~ /transcript/' m6A_annotations.bed > transcript_m6A_annotations.bed
-```
-### Downstream Use of Annotation Files
-The annotated BED files produced by RegMod are compatible with standard genomics tools and can be directly used for downstream analyses. These include loading the files into genome browsers (e.g., IGV, UCSC Genome Browser) for visual inspection, generating publication-ready plots, performing correlation or enrichment analyses across genomic features, etc. Because the files follow standard BED conventions, they can be easily filtered, merged, or intersected with other datasets for customized exploratory or statistical analyses.
+
+The poly(A) table has no feature column, so these filters do not apply to it.
+
+### Downstream use
+
+Both tables can be loaded into R, Python or a spreadsheet for plotting, correlation or enrichment analyses. The first three columns are genomic coordinates, so the tables can be converted to BED format for genome browsers, such as IGV or the UCSC Genome Browser, and for tools such as BEDTools.
 
 ## Credits
 
-nf-core/regmod was originally written by Sahiti Somalraju.
+RegMod was originally written by Sahiti Somalraju.
 
 We thank the following people for their extensive assistance in the development of this pipeline:
-- David Schaeper ()
 
-## Contributions and Support
+- David Schaeper
 
-If you would like to contribute to this pipeline, please see the [contributing guidelines](.github/CONTRIBUTING.md).
+## Support
+
+For questions or problems, please open an [issue](https://github.com/ssomalra/RegMod/issues).
 
 ## Citations
 
-<!-- TODO nf-core: Add citation for pipeline after first release. Uncomment lines below and update Zenodo doi and badge at the top of this file. -->
-<!-- If you use nf-core/regmod for your analysis, please cite it using the following doi: [10.5281/zenodo.XXXXXX](https://doi.org/10.5281/zenodo.XXXXXX) -->
+<!-- TODO nf-core: Add citation for pipeline after first release. -->
 
-<!-- TODO nf-core: Add bibliography of tools and data used in your pipeline -->
-
-An extensive list of references for the tools used by the pipeline can be found in the [`CITATIONS.md`](CITATIONS.md) file.
+References for the tools used by the pipeline are listed in [`CITATIONS.md`](CITATIONS.md).
 
 This pipeline uses code and infrastructure developed and maintained by the [nf-core](https://nf-co.re) community, reused here under the [MIT license](https://github.com/nf-core/tools/blob/main/LICENSE).
 
