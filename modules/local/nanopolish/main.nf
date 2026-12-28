@@ -8,6 +8,9 @@ process NANOPOLISH_POLYA {
 	'https://depot.galaxyproject.org/singularity/nanopolish:0.14.0--hee927d3_5' :
 	'quay.io/biocontainers/nanopolish:0.14.0--hee927d3_5' }"
 
+	// mount the VBZ plugin so compressed FAST5 files can be read
+	containerOptions "${ workflow.containerEngine in ['singularity', 'apptainer'] ? '--bind' : '--volume' } ${projectDir}/assets/vbz_plugin:/vbz_plugin --env HDF5_PLUGIN_PATH=/vbz_plugin"
+
 	input:
 	tuple val(meta), path(guppy), path(fasta), path(fasta_index), path(sorted_bam), path(bai), path(reference_genome)
 
